@@ -81,4 +81,4 @@ explainer.py, data/, samples/, tests/]
 [Hindi output, trend charts across reports, OCR for photos, more report types]
 
 ## Acknowledgements
-Samsung Innovation Campus; [your instructor/mentor if you want]
+Samsung Innovation Campus; Instructor : Prof Sachin Gupta Sir
