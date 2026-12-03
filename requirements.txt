@@ -9,4 +9,7 @@ reportlab
 # Stage 3 dependencies (tables for parsed lab results)
 pandas
 
-# Later-stage dependencies (plotly, google-genai) will be added in their respective stages.
+# Stage 4 dependencies (official Google Gemini Python SDK)
+google-genai
+
+# Later-stage dependencies (plotly) will be added in their respective stages.

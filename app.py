@@ -1,18 +1,31 @@
 """
-Medical Report Explainer - Main Streamlit App (Stage 3)
+Medical Report Explainer - Main Streamlit App (Stage 4)
 
-Stage 3 adds rule-based lab report parsing and classification (no AI/LLM):
+Stage 4 adds the Gemini LLM plain-language explanation layer on top of Stage 3:
 - Extracts text from an uploaded PDF in memory (never saved to disk)
-- Parses lab test rows (test name, value, unit, reference range)
-- Classifies each result as Low, Normal, High, Critical Low, Critical High, or Unknown
-- Displays the parsed table with color-coded status (text label + color)
+- Parses lab test rows and classifies each value using rule-based Python (no AI)
+- Adds a button + loading spinner to generate a plain-language explanation via Gemini:
+  * For lab reports: sends ONLY the parsed results table (never the raw text)
+  * For radiology reports & discharge summaries: sends the extracted report text
+- Handles missing API keys and API errors gracefully without crashing
 """
 
+import hashlib
 import io
+
 import pandas as pd
 import streamlit as st
 
 from modules.classifier import classify_lab_results
+from modules.explainer import (
+    DEFAULT_MODEL,
+    ExplainerAPIError,
+    ExplainerError,
+    MissingAPIKeyError,
+    detect_text_report_type,
+    explain_lab_report,
+    explain_text_report,
+)
 from modules.extraction import extract_text_from_pdf, parse_lab_report
 
 # Color styles for each status label (high-contrast text + background color)
@@ -58,6 +71,78 @@ def build_styled_results_table(classified_df: pd.DataFrame):
     return display_df.style.map(style_status_cell, subset=["Status"])
 
 
+def render_explanation_section(
+    file_fingerprint: str,
+    is_lab_report: bool,
+    classified_df: pd.DataFrame,
+    extracted_text: str,
+) -> None:
+    """
+    Render the Stage 4 AI explanation button, spinner, error handling, and output.
+
+    For lab reports, ONLY `classified_df` is passed to `explain_lab_report()`.
+    For text reports (radiology / discharge summaries), `extracted_text` is passed
+    to `explain_text_report()`.
+    """
+    st.divider()
+    st.subheader("Plain-Language Explanation (AI)")
+
+    if is_lab_report:
+        st.caption(
+            f"Powered by Google Gemini (`{DEFAULT_MODEL}`). "
+            "Only your parsed lab results table above is sent for explanation — "
+            "raw PDF text is not sent."
+        )
+    else:
+        report_type = detect_text_report_type(extracted_text)
+        st.caption(
+            f"Detected report type: **{report_type}**. "
+            f"Powered by Google Gemini (`{DEFAULT_MODEL}`)."
+        )
+
+    # Clear any previous file's explanation when the user uploads a new PDF
+    if st.session_state.get("explained_file_id") != file_fingerprint:
+        st.session_state["explained_file_id"] = file_fingerprint
+        st.session_state["explanation_text"] = None
+
+    if st.button("Generate Plain-Language Explanation", type="primary"):
+        with st.spinner("Generating plain-language explanation with Gemini..."):
+            try:
+                if is_lab_report:
+                    # Send ONLY the parsed/classified lab table, never the raw PDF text
+                    explanation = explain_lab_report(classified_df)
+                else:
+                    # Send the extracted report text for radiology / discharge summaries
+                    explanation = explain_text_report(extracted_text)
+            except MissingAPIKeyError as key_error:
+                st.session_state["explanation_text"] = None
+                st.error(
+                    f"**Missing API Key:** {key_error}\n\n"
+                    "Copy `.env.example` to `.env`, set `GEMINI_API_KEY=...`, "
+                    "and click the button again."
+                )
+            except (ExplainerAPIError, ExplainerError) as api_error:
+                st.session_state["explanation_text"] = None
+                st.error(f"**Could not generate explanation:** {api_error}")
+            except Exception as unexpected_error:
+                st.session_state["explanation_text"] = None
+                st.error(
+                    "An unexpected error occurred while generating the explanation. "
+                    f"Please try again. ({unexpected_error})"
+                )
+            else:
+                st.session_state["explanation_text"] = explanation
+
+    # Display the explanation if one has been generated for this uploaded file
+    if st.session_state.get("explanation_text"):
+        st.markdown(st.session_state["explanation_text"])
+        st.info(
+            "Remember: This AI explanation is only for helping you understand what is "
+            "written in your report. It is **not medical advice** — please review your "
+            "report with your doctor."
+        )
+
+
 # Configure the browser tab title and page layout
 st.set_page_config(
     page_title="Medical Report Explainer",
@@ -83,7 +168,9 @@ uploaded_file = st.file_uploader(
 
 if uploaded_file is not None:
     # Read the uploaded file bytes in memory without saving to disk
-    pdf_bytes = io.BytesIO(uploaded_file.getvalue())
+    raw_pdf_bytes = uploaded_file.getvalue()
+    pdf_bytes = io.BytesIO(raw_pdf_bytes)
+    file_fingerprint = hashlib.sha256(raw_pdf_bytes).hexdigest()
 
     try:
         extracted_text = extract_text_from_pdf(pdf_bytes)
@@ -99,8 +186,9 @@ if uploaded_file is not None:
             # Parse lab tests from the extracted text and classify each value using code (no AI)
             parsed_df = parse_lab_report(extracted_text)
             classified_df = classify_lab_results(parsed_df, report_text=extracted_text)
+            is_lab_report = not classified_df.empty
 
-            if not classified_df.empty:
+            if is_lab_report:
                 st.subheader("Parsed Lab Results")
 
                 # Quick summary counts across statuses
@@ -145,3 +233,11 @@ if uploaded_file is not None:
                     value=extracted_text,
                     height=400,
                 )
+
+            # Stage 4: Plain-language AI explanation section
+            render_explanation_section(
+                file_fingerprint=file_fingerprint,
+                is_lab_report=is_lab_report,
+                classified_df=classified_df,
+                extracted_text=extracted_text,
+            )
