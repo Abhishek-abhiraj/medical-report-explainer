@@ -1,0 +1,6 @@
+# Stage 1 dependencies
+streamlit
+pdfplumber
+python-dotenv
+
+# Later-stage dependencies (pandas, plotly, google-genai) will be added in their respective stages.
