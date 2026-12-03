@@ -1,1 +1,23 @@
-{}
+{
+  "_comment": [
+    "Fallback adult reference ranges and critical thresholds.",
+    "Per project rules, no reference ranges or critical limits are invented here.",
+    "The classifier always uses the reference range printed on the uploaded lab report first,",
+    "and only checks the 'tests' section below as a fallback when a report does not print",
+    "a reference range or critical threshold.",
+    "Before adding entries, verify each range and unit against a reliable clinical source",
+    "(such as MedlinePlus, Mayo Clinic, AHA, ATA, ADA, or standard laboratory references)."
+  ],
+  "_entry_format": {
+    "Test Name": {
+      "unit": "unit string (for example: g/dL, mg/dL, %)",
+      "low": null,
+      "high": null,
+      "critical_low": null,
+      "critical_high": null,
+      "aliases": [],
+      "source": "Reliable clinical source where this range was verified"
+    }
+  },
+  "tests": {}
+}

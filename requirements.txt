@@ -6,4 +6,7 @@ python-dotenv
 # Stage 2 dependencies (used by samples/generate_samples.py to create synthetic PDFs)
 reportlab
 
-# Later-stage dependencies (pandas, plotly, google-genai) will be added in their respective stages.
+# Stage 3 dependencies (tables for parsed lab results)
+pandas
+
+# Later-stage dependencies (plotly, google-genai) will be added in their respective stages.
