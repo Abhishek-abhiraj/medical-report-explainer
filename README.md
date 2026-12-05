@@ -4,7 +4,7 @@ AI-based web app that helps patients understand their medical reports in
 simple language. Upload a report, see which values are outside the normal
 range, and get a plain-language explanation plus questions to ask your doctor.
 
-**Live demo:** [your Streamlit link]
+**Live demo:** https://medical-report-explained.streamlit.app/
 **Built for:** Samsung Innovation Campus 2026 Capstone
 **Author:** Abhishek Abhiraj
 
